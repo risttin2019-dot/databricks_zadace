@@ -1,0 +1,117 @@
+version: 2
+
+models:
+  - name: fact_dostave
+    description: 'Činjenična tabela koja prikazuje dostave, jedan red je jedna dostava. Kreirana iz refined_dostave i refined_kurirske_sluzbe.'
+    columns:
+      - name: delivery_id
+        description: "Jedinstveni ID za svaku dostavu"
+        data_tests:
+          - unique
+          - not_null
+      - name: payment_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["1", "2", "3"]
+              config: 
+                warn_if: ">0"
+                error_if: ">5000"
+      - name: kasni
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+  - name: dim_zona
+    description:  'Dimenzona tabela zona u kojima se vrši dostava, jedan red predstavlja jednu zonu. Kreirana iz refined_zone_dostave'
+    columns:
+      - name: zona_key
+        description: 'Jedinstveni ID za svaku zonu u sistemu dostava'
+        data_tests:
+          - unique
+  - name: dim_kurirska_sluzba
+    description: 'Dimenziona tabela kurirskih službi koje vrše dostavljanje, jedan red je jedna služba.'
+    columns:
+      - name: sluzba_key
+        description: 'Jedinstveni ID pod kojima je zavedena kurirska služba.'
+        data_tests:
+          - unique
+  - name: fact_mesecne_dostave_po_zoni
+    description: 'Činjenična tabela koja obuhvata sve mjesečne dostave po zonama, jedan red je kombinacija mjeseca i zone. Kreirana iz dim_zona. Njezina materijalizcija je inkrementalna što znači da će pri prvom pokretanju kreirati tabelu ako ne postoji, a svako naredno pokretanje upisuje nove i/ili mijenja postojeće.'
+    columns:
+      - name: mesec_key
+        description: 'Kalendarski mjesec u formatu yyyy-MM'
+      - name: zona_key
+        description: 'Jedinstveni ID zone preuzet iz dim_zona.'
+      - name: broj_dostava
+        description: 'Ukupan broj izvršenih dostava, u ovoj tabeli broj dostava po zoni.'
+      - name: ukupna_udaljenost_km
+        description: 'Ukupna pređena udaljenost svih dostava po mjesecu i zoni (izražena u km).'
+      - name: prosecna_udaljenost_km
+        description: 'Prosječna udaljenost svih obavljenih dostava po mjesecu i zoni (izražena u km)'
+  - name: agg_dostave_po_nacinu_placanja
+    description: 'Agregatna tabela koja nam daje broj dostava, ukupnu vrijednost, prosječnu vrijednost i procenat ukupnih dostava po načinu plaćanja (payment_type). Kreirana iz fact_dostave.'
+    columns:
+      - name: payment_type
+        description: 'Šifra načina plaćanja za dostavu.'
+      - name: broj_dostava
+        description: 'Ukupan broj izvršenih dostava, u ovoj tabeli broj dostava po načinu plaćanja (izražena u RSD).'
+      - name: ukupna_vrednost
+        description: 'Ukupna vrijednost svih dostava po načinu plaćanja (izražena u RSD).'
+      - name: prosecna_vrednost_dostave
+        description: 'Prosječna vrijednost dostava po načinu plaćanja (izražena u RSD).'
+      - name: procenat_u_ukupnom_broju
+        description: 'Procenat dostava po načinu plaćanja u odnosu na sve obavljene dostave.'
+  - name: agg_vrednost_po_sluzbi
+    description: 'Agregatna tabela koja sadrži podatke o broju dostava, ukupnoj naplati po zonama za svaki službu, jedan red predstavlja jednu kompaniju. Kreirana iz fact_dostave i dim_kurirska_sluzba.'
+    columns:
+      - name: naziv
+        description: 'Ime kompanije koja vrši dostavu.'
+      - name: broj_dostava
+        description: 'Broj ukupnih dostava izvršenih po kompaniji.'
+      - name: ukupan_iznos_naplacen_za_dostave
+        description: 'Ukupna vrijednost svih dostava po kompaniji (izražena u RSD).'
+      - name: broj_dostava_zone_1
+        description: 'Broj dostava isporučenih u zonu 1 određene kompanije.'
+      - name: broj_dostava_zone_2
+        description: 'Broj dostava isporučenih u zonu 2 određene kompanije.'
+      - name: broj_dostava_zone_3
+        description: 'Broj dostava isporučenih u zonu 3 određene kompanije.'
+  - name: agg_dostave_po_zoni
+    description: 'Agregatna tabela koja sadrži broj isporuka, prosječnu vrijednost paketa i prosječnu pređenu kilometražu po zoni isporuke. Kreirana iz fact_dostave.'
+    columns:
+      - name: zona_key
+        description: 'Jedinstveni ID zone.'
+      - name: broj_dostava
+        description: 'Broj ukupno obavljenih dostava po zoni.'
+      - name: prosecna_vrednost_dostave
+        description: 'Prosječna vrijednost dostave po zoni (izražena u RSD)'
+      - name: prosecno_trajanje_min
+        description: 'Prosječno trajanje dostave po zoni (izražena u min)'
+  - name: fact_dnevni_pregled_po_nacinu_placanja
+    description: 'Činjenična tabela u kojoj jedan red predstavlja jedan dan i jedan način plaćanja i prikazuje broj dostava, ukupnu vrijednost i prosječnu vrijednost.'
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - datum_key
+              - payment_type
+    columns:
+      - name: datum_key
+        description: 'Prikazuje jedinstven dan i mjesec u formatu YYYY-MM-DD.'
+        data_tests:
+          - not_null
+      - name: payment_type
+        description: 'Prikazuje jedinstven ID načina plaćanja. Naziv se nalazi u šifarniku.'
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["1", "2", "3"]
+                severity: warn
+      - name: broj_dostava
+        description: 'Ukupan broj realizovanih dostava za dati dan i način plaćanja.'
+      - name: ukupna_vrednost
+        description: 'Ukupna vrijednost narudžbina za dati dan i način plaćanja (mjerna jedinica: RSD).'
+      - name: prosecna_vrednost
+        description: 'Prosječna vrijednost po dostavi za dati dan i način plaćanja (mjerna jedinica: RSD).'
